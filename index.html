@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>天气笔记本 | 全国各地实时天气</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=ZCOOL+KuaiLe&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #4A6FA5;
+      --secondary: #E8D5B7;
+      --accent-sunny: #F5A623;
+      --accent-rain: #5B8DEF;
+      --accent-cold: #7ED3FC;
+      --accent-hot: #FF6B6B;
+      --text-primary: #2D3748;
+      --text-secondary: #718096;
+      --bg: #F7F3ED;
+      --card-bg: rgba(255,255,255,0.85);
+      --shadow: 0 8px 32px rgba(74,111,165,0.12);
+      --shadow-hover: 0 16px 48px rgba(74,111,165,0.2);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Noto Sans SC', sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 国风纹理背景 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: 
+        radial-gradient(circle at 20% 20%, rgba(74,111,165,0.05) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(245,166,35,0.05) 0%, transparent 50%),
+        url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%234A6FA5' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* Header */
+    header {
+      padding: 24px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255,255,255,0.7);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(74,111,165,0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: 'ZCOOL KuaiLe', cursive;
+      font-size: 28px;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--accent-sunny), var(--accent-rain));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .header-info {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .refresh-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 24px;
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s ease;
+    }
+
+    .refresh-btn:hover {
+      background: #3a5a8a;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(74,111,165,0.3);
+    }
+
+    .refresh-btn.loading .refresh-icon {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Hero */
+    .hero {
+      padding: 60px 32px;
+      text-align: center;
+      position: relative;
+    }
+
+    .hero-location {
+      font-family: 'ZCOOL KuaiLe', cursive;
+      font-size: 22px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .hero-temp {
+      font-size: 96px;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1;
+      font-family: 'Space Mono', monospace;
+      text-shadow: 0 4px 24px rgba(74,111,165,0.2);
+    }
+
+    .hero-temp sup {
+      font-size: 40px;
+      font-weight: 400;
+    }
+
+    .hero-weather {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin: 16px 0;
+    }
+
+    .hero-icon {
+      font-size: 64px;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.1));
+    }
+
+    .hero-desc {
+      font-size: 20px;
+      color: var(--text-secondary);
+      font-weight: 300;
+    }
+
+    .hero-detail {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      margin-top: 20px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .hero-detail span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-quote {
+      margin-top: 32px;
+      padding: 20px 32px;
+      background: linear-gradient(135deg, rgba(74,111,165,0.08), rgba(245,166,35,0.08));
+      border-radius: 16px;
+      font-size: 16px;
+      color: var(--primary);
+      max-width: 600px;
+      margin-left: auto;
+      margin-right: auto;
+      border-left: 4px solid var(--accent-sunny);
+    }
+
+    /* Pixel Weather Animation */
+    .pixel-weather {
+      position: absolute;
+      font-size: 120px;
+      opacity: 0.08;
+      z-index: -1;
+      animation: pixelFloat 6s ease-in-out infinite;
+    }
+
+    @keyframes pixelFloat {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(10px, -15px); }
+      50% { transform: translate(-5px, -25px); }
+      75% { transform: translate(-15px, -10px); }
+    }
+
+    /* Outfit Section */
+    .outfit-section {
+      padding: 40px 32px;
+      background: rgba(255,255,255,0.5);
+      border-top: 1px solid rgba(74,111,165,0.08);
+      border-bottom: 1px solid rgba(74,111,165,0.08);
+    }
+
+    .section-title {
+      font-family: 'ZCOOL KuaiLe', cursive;
+      font-size: 22px;
+      color: var(--primary);
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .outfit-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .outfit-card {
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      transition: all 0.3s ease;
+      border: 1px solid rgba(74,111,165,0.06);
+    }
+
+    .outfit-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .outfit-icon {
+      font-size: 40px;
+      margin-bottom: 12px;
+    }
+
+    .outfit-label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .outfit-desc {
+      font-size: 14px;
+      color: var(--text-primary);
+      font-weight: 500;
+      line-height: 1.5;
+    }
+
+    /* Cities Grid */
+    .cities-section {
+      padding: 48px 32px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .cities-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+
+    .city-card {
+      background: var(--card-bg);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      transition: all 0.3s ease;
+      cursor: pointer;
+      border: 1px solid rgba(74,111,165,0.06);
+      opacity: 0;
+      transform: translateY(20px);
+      animation: slideUp 0.5s ease forwards;
+    }
+
+    .city-card:nth-child(1) { animation-delay: 0.05s; }
+    .city-card:nth-child(2) { animation-delay: 0.1s; }
+    .city-card:nth-child(3) { animation-delay: 0.15s; }
+    .city-card:nth-child(4) { animation-delay: 0.2s; }
+    .city-card:nth-child(5) { animation-delay: 0.25s; }
+    .city-card:nth-child(6) { animation-delay: 0.3s; }
+    .city-card:nth-child(7) { animation-delay: 0.35s; }
+    .city-card:nth-child(8) { animation-delay: 0.4s; }
+    .city-card:nth-child(9) { animation-delay: 0.45s; }
+    .city-card:nth-child(10) { animation-delay: 0.5s; }
+    .city-card:nth-child(11) { animation-delay: 0.55s; }
+    .city-card:nth-child(12) { animation-delay: 0.6s; }
+
+    @keyframes slideUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .city-card:hover {
+      transform: translateY(-6px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .city-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+
+    .city-name {
+      font-family: 'ZCOOL KuaiLe', cursive;
+      font-size: 18px;
+      color: var(--text-primary);
+    }
+
+    .city-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease;
+    }
+
+    .city-card:hover .city-icon {
+      transform: scale(1.2);
+    }
+
+    .city-temp {
+      font-family: 'Space Mono', monospace;
+      font-size: 36px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .city-temp sup {
+      font-size: 18px;
+      font-weight: 400;
+    }
+
+    .city-desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .city-details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 16px;
+      border-top: 1px dashed rgba(74,111,165,0.15);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .city-detail {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .city-detail-icon {
+      font-size: 14px;
+    }
+
+    /* Loading State */
+    .city-card.loading .city-temp {
+      background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      border-radius: 4px;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Error State */
+    .city-card.error .city-temp {
+      color: var(--accent-hot);
+      font-size: 14px;
+      font-weight: 400;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 32px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      border-top: 1px solid rgba(74,111,165,0.08);
+    }
+
+    footer a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .outfit-grid { grid-template-columns: repeat(2, 1fr); }
+      .cities-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 600px) {
+      .hero-temp { font-size: 72px; }
+      .hero-temp sup { font-size: 28px; }
+      .hero-icon { font-size: 48px; }
+      .outfit-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .cities-grid { grid-template-columns: 1fr; }
+      header { padding: 16px 20px; flex-wrap: wrap; gap: 12px; }
+      .logo { font-size: 22px; }
+    }
+
+    /* Temperature colors */
+    .temp-cold { color: #5B8DEF; }
+    .temp-cool { color: #7ED3FC; }
+    .temp-mild { color: #68D391; }
+    .temp-warm { color: #F5A623; }
+    .temp-hot { color: #FF6B6B; }
+
+    /* Pixel art sun animation */
+    .sun-rays {
+      position: relative;
+      display: inline-block;
+    }
+
+    .sun-rays::after {
+      content: '☀️';
+      position: absolute;
+      top: -10px;
+      left: -10px;
+      animation: sunPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes sunPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.1); opacity: 0.8; }
+    }
+
+    /* Rain animation */
+    .rain-drop {
+      position: relative;
+    }
+
+    .rain-drop::before {
+      content: '🌧️';
+      position: absolute;
+      top: -5px;
+      left: 50%;
+      animation: rainFall 1s ease-in-out infinite;
+    }
+
+    @keyframes rainFall {
+      0% { transform: translateY(0) translateX(-50%); opacity: 1; }
+      100% { transform: translateY(8px) translateX(-50%); opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🌤️</div>
+      天气笔记本
+    </div>
+    <div class="header-info" id="currentTime">--</div>
+    <button class="refresh-btn" onclick="refreshAll()">
+      <span class="refresh-icon">🔄</span>
+      刷新天气
+    </button>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="hero-location" id="heroLocation">正在定位...</div>
+    <div class="hero-temp" id="heroTemp">--°</div>
+    <div class="hero-weather">
+      <span class="hero-icon" id="heroIcon">🌤️</span>
+      <span class="hero-desc" id="heroDesc">加载中...</span>
+    </div>
+    <div class="hero-detail" id="heroDetail">
+      <span>💧 湿度 --%</span>
+      <span>💨 风速 -- km/h</span>
+      <span>🌡️ 体感 --°C</span>
+    </div>
+    <div class="hero-quote" id="heroQuote">今天的天气，等你来发现~</div>
+  </section>
+
+  <section class="outfit-section">
+    <h2 class="section-title">👔 今日穿搭建议</h2>
+    <div class="outfit-grid" id="outfitGrid">
+      <div class="outfit-card">
+        <div class="outfit-icon">🧥</div>
+        <div class="outfit-label">外套</div>
+        <div class="outfit-desc" id="outfitOuter">加载中...</div>
+      </div>
+      <div class="outfit-card">
+        <div class="outfit-icon">👕</div>
+        <div class="outfit-label">内搭</div>
+        <div class="outfit-desc" id="outfitInner">加载中...</div>
+      </div>
+      <div class="outfit-card">
+        <div class="outfit-icon">👖</div>
+        <div class="outfit-label">下装</div>
+        <div class="outfit-desc" id="outfitBottom">加载中...</div>
+      </div>
+      <div class="outfit-card">
+        <div class="outfit-icon">🎒</div>
+        <div class="outfit-label">配件</div>
+        <div class="outfit-desc" id="outfitAccessory">加载中...</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cities-section">
+    <h2 class="section-title">🏙️ 全国城市天气</h2>
+    <div class="cities-grid" id="citiesGrid"></div>
+  </section>
+
+  <footer>
+    <p>数据来源：<a href="https://wttr.in" target="_blank">wttr.in</a> · 更新时间：<span id="updateTime">--</span></p>
+  </footer>
+
+  <script>
+    const CITIES = [
+      { name: '北京', code: 'Beijing', pinyin: 'beijing' },
+      { name: '上海', code: 'Shanghai', pinyin: 'shanghai' },
+      { name: '广州', code: 'Guangzhou', pinyin: 'guangzhou' },
+      { name: '深圳', code: 'Shenzhen', pinyin: 'shenzhen' },
+      { name: '成都', code: 'Chengdu', pinyin: 'chengdu' },
+      { name: '杭州', code: 'Hangzhou', pinyin: 'hangzhou' },
+      { name: '武汉', code: 'Wuhan', pinyin: 'wuhan' },
+      { name: '西安', code: "Xi'an", pinyin: "xian" },
+      { name: '重庆', code: 'Chongqing', pinyin: 'chongqing' },
+      { name: '南京', code: 'Nanjing', pinyin: 'nanjing' },
+      { name: '苏州', code: 'Suzhou', pinyin: 'suzhou' },
+      { name: '厦门', code: 'Xiamen', pinyin: 'xiamen' },
+    ];
+
+    const WEATHER_ICONS = {
+      'Sunny': '☀️', 'Clear': '🌙', 'Partly cloudy': '⛅',
+      'Cloudy': '☁️', 'Overcast': '☁️', 'Mist': '🌫️',
+      'Fog': '🌫️', 'Light rain': '🌧️', 'Moderate rain': '🌧️',
+      'Heavy rain': '⛈️', 'Thunder': '⛈️', 'Snow': '❄️',
+      'Light snow': '🌨️', 'Sleet': '🌨️', 'unknown': '🌤️'
+    };
+
+    const QUOTES = {
+      cold: [
+        '裹紧羽绒服，毕竟南方的湿冷魔法攻击不是盖的 🧊',
+        '今天冻得像个兔子，穿多点别逞强 🐰',
+        '有一种冷叫忘穿秋裤，千万别大意 🩲'
+      ],
+      cool: [
+        '又到乱穿衣的季节，你今天是羽绒服还是短袖？ 😏',
+        '早晚温差大，中午记得脱一件 👔',
+        '这温度刚刚好乱穿，建议出门邂逅一场春/秋风 🍂'
+      ],
+      mild: [
+        '温度宜人，心情也跟着美美哒 🌸',
+        '不冷不热，天选出门日！约起来 🎉',
+        '这温度刚刚好，建议出门邂逅一场春/秋风 🍂'
+      ],
+      warm: [
+        '夏天它来了！空调续命，冰饮不离手 🥤',
+        '热热热！建议找个有空调的地方待着 🧊',
+        '建议轻装上阵，但别忘了防晒 🌂'
+      ],
+      hot: [
+        '今天气温已突破极限，强烈建议宅家叹空调 🏠',
+        '热到蒸发，建议原地化身为空调 ❄️',
+        '户外活动？建议改成水上乐园 🏊'
+      ],
+      rainy: [
+        '雨天适合宅家，点杯奶茶看窗外 🌧️☕',
+        '记得带伞，不然淋成落汤鸡 🐔',
+        '雨声潺潺，不如在家躺平听雨 🎧'
+      ],
+      snowy: [
+        '堆雪人、打雪仗！今天的主角是雪 ❄️⛄',
+        '雪景虽美，但记得穿防滑鞋，小心路滑 🧊',
+        '约人出门？看谁先滑到谁 🤼'
+      ]
+    };
+
+    const OUTFIT_SUGGESTIONS = {
+      cold: {
+        outer: '羽绒服/厚棉服 🧥',
+        inner: '保暖内衣 + 毛衣 🔥',
+        bottom: '加绒裤子/棉裤 🧤',
+        accessory: '围巾+手套+毛帽 🧣'
+      },
+      cool: {
+        outer: '薄羽绒服/风衣/夹克 🧥',
+        inner: '长袖衬衫/针织衫 👕',
+        bottom: '牛仔裤/休闲裤 👖',
+        accessory: '薄围巾或帽子 🧣'
+      },
+      mild: {
+        outer: '薄外套/开衫/卫衣 🥼',
+        inner: 'T恤/长袖打底 👕',
+        bottom: '牛仔裤/休闲裤 👖',
+        accessory: '墨镜/帆布包 🕶️'
+      },
+      warm: {
+        outer: '轻薄防晒衫/薄开衫 👒',
+        inner: '短袖/T恤/背心 🎽',
+        bottom: '短裤/薄长裤 👗',
+        accessory: '遮阳帽/防晒霜 🧴'
+      },
+      hot: {
+        outer: '不需要外套了！ 🥵',
+        inner: '背心/短袖/无袖 👙',
+        bottom: '短裤/短裙/轻薄长裤 🩳',
+        accessory: '遮阳帽+墨镜+防晒霜全套 🕶️'
+      }
+    };
+
+    let weatherData = {};
+
+    function getWeatherIcon(desc) {
+      if (!desc) return WEATHER_ICONS['unknown'];
+      const lower = desc.toLowerCase();
+      if (lower.includes('sun') || lower.includes('clear')) return '☀️';
+      if (lower.includes('cloud') || lower.includes('overcast')) return '☁️';
+      if (lower.includes('rain') || lower.includes('drizzle')) return '🌧️';
+      if (lower.includes('thunder') || lower.includes('storm')) return '⛈️';
+      if (lower.includes('snow') || lower.includes('sleet')) return '❄️';
+      if (lower.includes('fog') || lower.includes('mist')) return '🌫️';
+      return WEATHER_ICONS['unknown'];
+    }
+
+    function getTempLevel(temp) {
+      if (temp <= 5) return 'cold';
+      if (temp <= 15) return 'cool';
+      if (temp <= 25) return 'mild';
+      if (temp <= 30) return 'warm';
+      return 'hot';
+    }
+
+    function getRandomQuote(type) {
+      const quotes = QUOTES[type] || QUOTES['mild'];
+      return quotes[Math.floor(Math.random() * quotes.length)];
+    }
+
+    function getTempClass(temp) {
+      if (temp <= 5) return 'temp-cold';
+      if (temp <= 15) return 'temp-cool';
+      if (temp <= 25) return 'temp-mild';
+      if (temp <= 30) return 'temp-warm';
+      return 'temp-hot';
+    }
+
+    function updateTime() {
+      const now = new Date();
+      const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+      document.getElementById('currentTime').textContent = now.toLocaleDateString('zh-CN', options);
+    }
+
+    async function fetchWeather(city) {
+      try {
+        const url = `https://wttr.in/${city.pinyin}?format=j1`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Network error');
+        const data = await response.json();
+        const current = data.current_condition[0];
+        return {
+          temp: parseInt(current.temp_C),
+          feelsLike: parseInt(current.FeelsLikeC),
+          humidity: current.humidity,
+          wind: parseInt(current.windspeedKmph),
+          desc: current.weatherDesc[0].value,
+          icon: getWeatherIcon(current.weatherDesc[0].value)
+        };
+      } catch (e) {
+        console.warn(`Failed to fetch ${city.name}:`, e);
+        return null;
+      }
+    }
+
+    async function fetchAllWeather() {
+      const results = {};
+      for (const city of CITIES) {
+        results[city.name] = await fetchWeather(city);
+        await new Promise(r => setTimeout(r, 200)); // rate limit
+      }
+      return results;
+    }
+
+    function renderCities() {
+      const grid = document.getElementById('citiesGrid');
+      grid.innerHTML = CITIES.map(city => {
+        const data = weatherData[city.name];
+        if (!data) {
+          return `
+            <div class="city-card loading">
+              <div class="city-header">
+                <div class="city-name">${city.name}</div>
+              </div>
+              <div class="city-temp">暂无数据</div>
+              <div class="city-desc">加载中...</div>
+            </div>
+          `;
+        }
+        return `
+          <div class="city-card">
+            <div class="city-header">
+              <div class="city-name">${city.name}</div>
+              <div class="city-icon">${data.icon}</div>
+            </div>
+            <div class="city-temp ${getTempClass(data.temp)}">${data.temp}<sup>°C</sup></div>
+            <div class="city-desc">${data.desc}</div>
+            <div class="city-details">
+              <div class="city-detail">
+                <span class="city-detail-icon">💧</span>
+                ${data.humidity}%
+              </div>
+              <div class="city-detail">
+                <span class="city-detail-icon">💨</span>
+                ${data.wind}km/h
+              </div>
+              <div class="city-detail">
+                <span class="city-detail-icon">🌡️</span>
+                体感${data.feelsLike}°
+              </div>
+              <div class="city-detail">
+                <span class="city-detail-icon">👔</span>
+                ${OUTFIT_SUGGESTIONS[getTempLevel(data.temp)] ? '适宜' : '多变'}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderHero() {
+      // Use Beijing as hero city
+      const heroCity = '北京';
+      const data = weatherData[heroCity];
+      
+      if (!data) {
+        document.getElementById('heroLocation').textContent = '定位失败，使用默认城市';
+        return;
+      }
+
+      document.getElementById('heroLocation').textContent = heroCity + ' 今日天气';
+      document.getElementById('heroTemp').innerHTML = `${data.temp}<sup>°C</sup>`;
+      document.getElementById('heroIcon').textContent = data.icon;
+      document.getElementById('heroDesc').textContent = data.desc;
+      document.getElementById('heroDetail').innerHTML = `
+        <span>💧 湿度 ${data.humidity}%</span>
+        <span>💨 风速 ${data.wind} km/h</span>
+        <span>🌡️ 体感 ${data.feelsLike}°C</span>
+      `;
+
+      const tempLevel = getTempLevel(data.temp);
+      const isRainy = data.desc.toLowerCase().includes('rain');
+      const isSnowy = data.desc.toLowerCase().includes('snow');
+
+      let quote = getRandomQuote(tempLevel);
+      if (isRainy) quote = getRandomQuote('rainy');
+      if (isSnowy) quote = getRandomQuote('snowy');
+
+      document.getElementById('heroQuote').textContent = quote;
+    }
+
+    function renderOutfits() {
+      // Use average temp from all cities for outfit suggestion
+      const temps = Object.values(weatherData).filter(d => d).map(d => d.temp);
+      if (temps.length === 0) return;
+
+      const avgTemp = temps.reduce((a, b) => a + b, 0) / temps.length;
+      const level = getTempLevel(avgTemp);
+      const outfit = OUTFIT_SUGGESTIONS[level];
+
+      document.getElementById('outfitOuter').textContent = outfit.outer;
+      document.getElementById('outfitInner').textContent = outfit.inner;
+      document.getElementById('outfitBottom').textContent = outfit.bottom;
+      document.getElementById('outfitAccessory').textContent = outfit.accessory;
+    }
+
+    async function refreshAll() {
+      const btn = document.querySelector('.refresh-btn');
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      weatherData = await fetchAllWeather();
+      renderCities();
+      renderHero();
+      renderOutfits();
+
+      document.getElementById('updateTime').textContent = new Date().toLocaleTimeString('zh-CN');
+
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }
+
+    // Init
+    updateTime();
+    refreshAll();
+  </script>
+</body>
+</html>
